@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>#ALISHA — ASCII Eyes</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    background: #050514;
+    color: #fff0dc;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    overflow-x: hidden;
+    font-family: monospace;
+}
+
+h1 {
+    font-size: 25px;
+    letter-spacing: 12px;
+    font-weight: 500;
+    margin: 20px 0 35px;
+    color: #fff0dc;
+    text-shadow: 0 0 12px rgba(255, 240, 220, 0.25);
+}
+
+.canvas-wrap {
+    width: 100%;
+    display: flex;
+    justify-content: center;
+    padding: 10px;
+}
+
+canvas {
+    display: block;
+    width: 100%;
+    max-width: 1100px;
+    height: auto;
+}
+
+video {
+    display: none;
+}
+
+.footer {
+    margin-top: 35px;
+    color: #77798c;
+    font-size: 11px;
+    letter-spacing: 4px;
+}
+</style>
+</head>
+
+<body>
+
+<h1>#ALISHA</h1>
+
+<video id="video"
+       src="77556.mp4"
+       muted
+       playsinline
+       loop
+       preload="auto">
+</video>
+
+<div class="canvas-wrap">
+    <canvas id="screen"></canvas>
+</div>
+
+<div class="footer">I LYSM BABY</div>
+
+<script>
+
+const video = document.getElementById("video");
+const canvas = document.getElementById("screen");
+const ctx = canvas.getContext("2d");
+
+
+// ---------- SETTINGS ----------
+
+const COLS = 75;
+
+const FONT_SIZE = 15;
+
+const CELL_WIDTH = 10;
+const CELL_HEIGHT = 18;
+
+const RAMP = " .,:;irsXA253hMHGS#9B&@";
+
+const BG = "#050514";
+const INK = "#fff0dc";
+
+const INTRO = 5.0;
+
+// Contrast settings
+const BLACK_POINT = 0.08;
+const WHITE_POINT = 0.82;
+
+// ------------------------------
+
+let rows;
+let startTime = 0;
+let randomMap = [];
+let animationStarted = false;
+
+const source = document.createElement("canvas");
+const sctx = source.getContext("2d", {
+    willReadFrequently: true
+});
+
+
+function setup() {
+
+    if (animationStarted) return;
+
+    if (!video.videoWidth || !video.videoHeight) return;
+
+    animationStarted = true;
+
+    const aspect = video.videoHeight / video.videoWidth;
+
+    rows = Math.max(
+        1,
+        Math.round(
+            COLS * aspect * CELL_WIDTH / CELL_HEIGHT
+        )
+    );
+
+    canvas.width = COLS * CELL_WIDTH;
+    canvas.height = rows * CELL_HEIGHT;
+
+    source.width = COLS;
+    source.height = rows;
+
+    // Random character appearance timing
+    randomMap = Array.from(
+        { length: rows },
+        () => Array.from(
+            { length: COLS },
+            () => Math.random()
+        )
+    );
+
+    startTime = performance.now();
+
+    video.play().catch(() => {
+        console.log("Video playback needs browser permission.");
+    });
+
+    requestAnimationFrame(draw);
+}
+
+
+function draw(now) {
+
+    if (video.readyState >= 2) {
+
+        // Convert video frame into a small grayscale image
+        sctx.drawImage(
+            video,
+            0,
+            0,
+            COLS,
+            rows
+        );
+
+        const pixels = sctx.getImageData(
+            0,
+            0,
+            COLS,
+            rows
+        ).data;
+
+        // Five-second character reveal
+        const elapsed = (now - startTime) / 1000;
+
+        const reveal = Math.min(
+            1,
+            elapsed / INTRO
+        );
+
+        ctx.fillStyle = BG;
+
+        ctx.fillRect(
+            0,
+            0,
+            canvas.width,
+            canvas.height
+        );
+
+        ctx.font = `bold ${FONT_SIZE}px monospace`;
+        ctx.textBaseline = "top";
+        ctx.fillStyle = INK;
+
+        for (let y = 0; y < rows; y++) {
+
+            for (let x = 0; x < COLS; x++) {
+
+                // Draw-in effect
+                if (randomMap[y][x] > reveal) {
+                    continue;
+                }
+
+                const i = (y * COLS + x) * 4;
+
+                // Grayscale brightness
+                let brightness = (
+                    pixels[i] * 0.299 +
+                    pixels[i + 1] * 0.587 +
+                    pixels[i + 2] * 0.114
+                ) / 255;
+
+                // Increase contrast
+                brightness = Math.max(
+                    0,
+                    Math.min(
+                        1,
+                        (brightness - BLACK_POINT) /
+                        (WHITE_POINT - BLACK_POINT)
+                    )
+                );
+
+                // Smooth tonal distribution
+                brightness = Math.pow(brightness, 0.85);
+
+                const index = Math.min(
+                    RAMP.length - 1,
+                    Math.floor(
+                        brightness * (RAMP.length - 1)
+                    )
+                );
+
+                const character = RAMP[index];
+
+                if (character !== " ") {
+
+                    ctx.fillText(
+                        character,
+                        x * CELL_WIDTH,
+                        y * CELL_HEIGHT
+                    );
+
+                }
+            }
+        }
+    }
+
+    requestAnimationFrame(draw);
+}
+
+
+// Start when video is ready
+video.addEventListener("loadeddata", setup);
+
+video.addEventListener("error", () => {
+
+    document.querySelector(".canvas-wrap").innerHTML =
+        "<p style='color:#fff0dc'>Unable to load 77556.mp4</p>";
+
+});
+
+
+// Handle browser video loading
+if (video.readyState >= 2) {
+    setup();
+}
+
+</script>
+
+</body>
+</html>
